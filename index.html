@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>經典重現：究極切水果 Fruit Master</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background: #111;
+            color: #fff;
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        
+        /* 遊戲主容器：重現木質厚重邊框 */
+        #game-wrapper {
+            position: relative;
+            padding: 12px;
+            background: #3e2723;
+            border: 5px solid #8d6e63;
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+
+        /* 介面遮罩基底 */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(44, 24, 9, 0.45); /* 半透明，透出後方的經典木紋 */
+            backdrop-filter: blur(4px);
+            z-index: 10;
+            transition: all 0.3s ease;
+            padding: 30px;
+        }
+        .hidden {
+            display: none !important;
+        }
+
+        /* 重現經典標題視覺 */
+        h1.main-title {
+            font-size: 5rem;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 
+                -3px -3px 0 #000,  
+                 3px -3px 0 #000,
+                -3px  3px 0 #000,
+                 3px  3px 0 #000,
+                 4px  8px 0px #d32f2f, 
+                 6px 12px 20px rgba(0,0,0,0.8);
+            margin: 0 0 5px 0;
+            letter-spacing: 4px;
+            transform: rotate(-3deg);
+            animation: titleFloat 3s ease-in-out infinite alternate;
+        }
+        @keyframes titleFloat {
+            0% { transform: rotate(-3deg) translateY(0px); }
+            100% { transform: rotate(-1deg) translateY(-10px); }
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            color: #ffeb3b;
+            font-weight: bold;
+            letter-spacing: 6px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            margin-bottom: 35px;
+            background: rgba(0,0,0,0.4);
+            padding: 4px 15px;
+            border-radius: 20px;
+        }
+
+        /* 經典亮黃色刀鋒按鈕 */
+        button.ninja-btn {
+            padding: 15px 50px;
+            font-size: 1.8rem;
+            background: linear-gradient(to bottom, #ffeb3b 0%, #f57f17 100%);
+            border: 3px solid #fff;
+            border-radius: 50px;
+            color: #3e2723;
+            cursor: pointer;
+            font-weight: 900;
+            letter-spacing: 2px;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.5), inset 0 -4px 0px rgba(0,0,0,0.2);
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+        button.ninja-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 25px rgba(255,235,59,0.4);
+        }
+
+        /* 關卡選單設計：經典木牌質感 */
+        .level-cards {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 40px;
+            width: 100%;
+            justify-content: center;
+        }
+        .level-card {
+            background: #5d4037;
+            border: 3px solid #3e2723;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            width: 120px;
+            opacity: 0.6;
+            transform: scale(0.9);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5), 0 4px 8px rgba(0,0,0,0.4);
+            transition: all 0.3s ease;
+        }
+        .level-card.active {
+            opacity: 1;
+            transform: scale(1.05) rotate(2deg);
+            border-color: #ffeb3b;
+            background: #8d6e63;
+            box-shadow: 0 0 15px rgba(255,235,59,0.5), 0 6px 12px rgba(0,0,0,0.4);
+        }
+        .level-card h3 { margin: 0 0 5px 0; color: #ffeb3b; font-size: 1.1rem; }
+        .level-card p { margin: 0; font-size: 0.8rem; color: #fff; line-height: 1.3; }
+
+        /* HUD 遊戲即時數據 */
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.3rem;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .hud-item {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 6px 16px;
+            border-radius: 20px;
+            text-shadow: 1px 1px 2px #000;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        #hud-level { color: #ffeb3b; }
+        #hud-score { color: #4caf50; }
+        #hud-time { color: #f44336; }
+
+        /* 排行榜與結束畫面 */
+        .game-over-container {
+            display: flex;
+            width: 100%;
+            max-width: 720px;
+            gap: 20px;
+        }
+        .game-over-box {
+            flex: 1.1;
+            background: rgba(0,0,0,0.6);
+            padding: 25px;
+            border-radius: 12px;
+            border: 2px solid #8d6e63;
+            text-align: center;
+        }
+        .leaderboard-box {
+            flex: 0.9;
+            background: rgba(46, 26, 11, 0.9);
+            padding: 20px;
+            border-radius: 12px;
+            border: 3px solid #ffeb3b;
+            max-height: 350px;
+            overflow-y: auto;
+        }
+        .leaderboard-box h3 {
+            margin: 0 0 12px 0;
+            color: #ffeb3b;
+            text-align: center;
+            font-size: 1.3rem;
+            border-bottom: 2px solid #8d6e63;
+            padding-bottom: 5px;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            margin: 15px 0;
+            border-radius: 20px;
+            border: 2px solid #ffeb3b;
+            background: #222;
+            color: white;
+            font-size: 1rem;
+            text-align: center;
+        }
+        .leaderboard-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        .leaderboard-table th, .leaderboard-table td {
+            padding: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .leaderboard-table th { color: #ffeb3b; text-align: left; }
+        .rank-1 { color: #ffeb3b; font-weight: bold; }
+        .rank-2 { color: #e0e0e0; font-weight: bold; }
+        .rank-3 { color: #b0bec5; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div id="game-container">
+        <div id="hud">
+            <div class="hud-item" id="hud-level">關卡: 1/5</div>
+            <div class="hud-item" id="hud-score">分數: 0</div>
+            <div class="hud-item" id="hud-time">時間: 30s</div>
+        </div>
+
+        <div id="start-screen" class="screen">
+            <h1 class="main-title">FRUIT MASTER</h1>
+            <div class="subtitle">水果忍者精神續作</div>
+            
+            <div class="level-cards">
+                <div class="level-card active" id="card-1">
+                    <h3>第一關</h3>
+                    <p>水手訓練</p>
+                    <p style="color:#ffeb3b;">目標: 30</p>
+                </div>
+                <div class="level-card" id="card-2">
+                    <h3>第二關</h3>
+                    <p>炸彈危機</p>
+                    <p style="color:#ffeb3b;">目標: 70</p>
+                </div>
+                <div class="level-card" id="card-3">
+                    <h3>第三關</h3>
+                    <p>瘋狂加速</p>
+                    <p style="color:#ffeb3b;">目標: 120</p>
+                </div>
+                <div class="level-card" id="card-4">
+                    <h3>第四關</h3>
+                    <p>滿屏暴風</p>
+                    <p style="color:#ffeb3b;">目標: 180</p>
+                </div>
+                <div class="level-card" id="card-5">
+                    <h3>第五關</h3>
+                    <p>終極試煉</p>
+                    <p style="color:#ffeb3b;">目標: 250</p>
+                </div>
+            </div>
+
+            <button id="start-btn" class="ninja-btn">切開開始</button>
+        </div>
+
+        <div id="game-over-screen" class="screen hidden">
+            <h1 id="game-title-result" style="font-size: 3rem; margin: 0 0 15px 0; text-shadow: 2px 2px 4px #000;">Game Over</h1>
+            
+            <div class="game-over-container">
+                <div class="game-over-box">
+                    <h3 style="margin:0; color:#ffeb3b;">最終得分</h3>
+                    <div id="final-score" style="font-size: 4rem; font-weight:bold; color:#fff; text-shadow: 2px 4px 0 #000;">0</div>
+                    <div id="input-area">
+                        <p style="margin:0; color:#e0e0e0;">留名於江湖：</p>
+                        <input type="text" id="player-name" placeholder="輸入你的名字" maxlength="10">
+                        <button id="save-score-btn" class="ninja-btn" style="font-size:1.1rem; padding:8px 25px;">登錄排行</button>
+                    </div>
+                    <button id="restart-btn" class="ninja-btn hidden" style="margin-top:15px; font-size:1.2rem; padding:10px 30px;">重返戰場</button>
+                </div>
+                
+                <div class="leaderboard-box">
+                    <h3>🏆 水果英雄榜</h3>
+                    <table class="leaderboard-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 25%">名次</th>
+                                <th style="width: 50%">玩家</th>
+                                <th style="width: 25%">分數</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// 遊戲核心變數
+let gameState = 'START'; 
+let currentLevel = 1;
+let score = 0;
+let timeLeft = 30;
+let timerInterval = null;
+let spawnInterval = null;
+
+const levelSettings = {
+    1: { fruitCount: 2, bombCount: 0, speedMin: 8, speedMax: 12, targetScore: 30, time: 30 },
+    2: { fruitCount: 3, bombCount: 1, speedMin: 10, speedMax: 14, targetScore: 70, time: 30 },
+    3: { fruitCount: 4, bombCount: 2, speedMin: 11, speedMax: 15, targetScore: 120, time: 25 },
+    4: { fruitCount: 5, bombCount: 3, speedMin: 12, speedMax: 17, targetScore: 180, time: 25 },
+    5: { fruitCount: 6, bombCount: 4, speedMin: 14, speedMax: 19, targetScore: 250, time: 20 }
+};
+
+let gameObjects = [];
+let bladePoints = []; 
+let particles = [];        // 即時噴汁粒子
+let permanentSplats = [];  // **留在背景上的經典噴射果汁效果**
+let isCutting = false;
+
+// 擬真水果色彩設定 (致敬圖片中的西瓜與多汁感)
+const fruitTypes = [
+    { name: 'watermelon', skin: '#1b5e20', skinLight: '#4caf50', inside: '#ff1744', juice: '#d50000', radius: 38, hasSeeds: true },
+    { name: 'apple', skin: '#b71c1c', skinLight: '#ff5252', inside: '#fffde7', juice: '#ffeb3b', radius: 28 },
+    { name: 'orange', skin: '#e65100', skinLight: '#ff9100', inside: '#ffa726', juice: '#ff9800', radius: 28 },
+    { name: 'coconut', skin: '#3e2723', skinLight: '#5d4037', inside: '#ffffff', juice: '#f5f5f5', radius: 32 }
+];
+
+// --- 背景繪製：經典黃褐色案板木紋 ---
+function drawWoodBackground() {
+    // 基礎木紋色
+    ctx.fillStyle = '#bc8f8f';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // 繪製木板條紋路
+    ctx.strokeStyle = 'rgba(62, 39, 35, 0.15)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < canvas.width; i += 60) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, canvas.height);
+        ctx.stroke();
+    }
+    
+    // 繪製木頭自然年輪與深淺漸層痕跡
+    let grad = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 10, canvas.width/2, canvas.height/2, canvas.width);
+    grad.addColorStop(0, 'rgba(238, 197, 145, 0.3)');
+    grad.addColorStop(1, 'rgba(139, 90, 43, 0.5)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+// --- 經典果汁噴濺留痕效果 ---
+class PermanentSplat {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.color = color;
+        this.radius = Math.random() * 25 + 15;
+        this.alpha = 0.6; // 稍微透明融入木紋
+        this.blobs = [];
+        // 隨機在主體周圍產生小噴濺點
+        for(let i=0; i<6; i++){
+            this.blobs.push({
+                dx: (Math.random() - 0.5) * 40,
+                dy: (Math.random() - 0.5) * 40,
+                r: Math.random() * 8 + 3
+            });
+        }
+    }
+    draw() {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color;
+        
+        // 主噴濺圓
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // 周圍散落果汁珠
+        this.blobs.forEach(b => {
+            ctx.beginPath();
+            ctx.arc(this.x + b.dx, this.y + b.dy, b.r, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.restore();
+    }
+}
+
+// 動態噴灑粒子
+class JuiceParticle {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.color = color;
+        this.radius = Math.random() * 5 + 3;
+        this.vx = (Math.random() - 0.5) * 10;
+        this.vy = (Math.random() - 0.5) * 12 - 3;
+        this.gravity = 0.3;
+        this.alpha = 1;
+    }
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += this.gravity;
+        this.alpha -= 0.025;
+    }
+    draw() {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+// --- 3D 質感遊戲物件類別 ---
+class GameObject {
+    constructor(type) {
+        this.isBomb = type === 'bomb';
+        this.fruit = this.isBomb ? null : fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
+        this.radius = this.isBomb ? 28 : this.fruit.radius;
+        
+        // 從底部往上噴發
+        this.x = Math.random() * (canvas.width - 200) + 100;
+        this.y = canvas.height + this.radius;
+        
+        let settings = levelSettings[currentLevel];
+        let speed = Math.random() * (settings.speedMax - settings.speedMin) + settings.speedMin;
+        
+        this.vx = (canvas.width / 2 - this.x) * 0.015 + (Math.random() * 2 - 1);
+        this.vy = -speed;
+        this.gravity = 0.22;
+        
+        this.angle = 0;
+        this.rotationSpeed = (Math.random() - 0.5) * 0.05;
+        this.isSliced = false;
+        
+        // 切開後的兩半運動軌跡
+        this.leftHalf = { dx: 0, dy: 0, vx: -4, angle: 0 };
+        this.rightHalf = { dx: 0, dy: 0, vx: 4, angle: 0 };
+    }
+
+    update() {
+        if (!this.isSliced) {
+            this.x += this.vx;
+            this.y += this.vy;
+            this.vy += this.gravity;
+            this.angle += this.rotationSpeed;
+        } else {
+            this.vy += this.gravity;
+            this.leftHalf.dx += this.leftHalf.vx;
+            this.leftHalf.dy += this.vy * 0.5;
+            this.leftHalf.angle -= 0.05;
+
+            this.rightHalf.dx += this.rightHalf.vx;
+            this.rightHalf.dy += this.vy * 0.5;
+            this.rightHalf.angle += 0.05;
+        }
+    }
+
+    draw() {
+        if (!this.isSliced) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.angle);
+            if (this.isBomb) this.drawBomb();
+            else this.drawFruit();
+            ctx.restore();
+        } else {
+            // 左半瓣
+            ctx.save();
+            ctx.translate(this.x + this.leftHalf.dx, this.y + this.leftHalf.dy);
+            ctx.rotate(this.leftHalf.angle);
+            this.drawFruitHalf(true);
+            ctx.restore();
+
+            // 右半瓣
+            ctx.save();
+            ctx.translate(this.x + this.rightHalf.dx, this.y + this.rightHalf.dy);
+            ctx.rotate(this.rightHalf.angle);
+            this.drawFruitHalf(false);
+            ctx.restore();
+        }
+    }
+
+    drawFruit() {
+        let f = this.fruit;
+        // 立體高光球體漸層
+        let grad = ctx.createRadialGradient(-f.radius/3, -f.radius/3, f.radius*0.1, 0, 0, f.radius);
+        grad.addColorStop(0, f.skinLight);
+        grad.addColorStop(0.8, f.skin);
+        grad.addColorStop(1, '#111');
+
+        ctx.beginPath();
+        ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.shadowColor = 'rgba(0,0,0,0.3)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 5;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // 如果是西瓜，畫上黑色的經典西瓜條紋
+        if (f.name === 'watermelon') {
+            ctx.strokeStyle = '#0d3c0a';
+            ctx.lineWidth = 3;
+            for (let i = -2; i <= 2; i++) {
+                ctx.beginPath();
+                ctx.arc(i*6, 0, f.radius, Math.PI*0.5, Math.PI*1.5);
+                ctx.stroke();
+            }
+        }
+    }
+
+    drawFruitHalf(isLeft) {
+        let f = this.fruit;
+        ctx.save();
+        ctx.beginPath();
+        // 畫出半圓形切面
+        if (isLeft) ctx.arc(0, 0, f.radius, Math.PI * 0.5, Math.PI * 1.5);
+        else ctx.arc(0, 0, f.radius, Math.PI * 1.5, Math.PI * 0.5);
+        ctx.closePath();
+        ctx.clip();
+
+        // 內部果肉色彩
+        let grad = ctx.createRadialGradient(0, 0, 0, 0, 0, f.radius);
+        grad.addColorStop(0, '#fff');
+        grad.addColorStop(0.15, f.inside);
+        grad.addColorStop(0.9, f.inside);
+        grad.addColorStop(1, f.skin);
+        ctx.fillStyle = grad;
+        ctx.fillRect(-f.radius, -f.radius, f.radius*2, f.radius*2);
+
+        // 如果是西瓜，點綴上西瓜籽
+        if (f.hasSeeds) {
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            let side = isLeft ? -1 : 1;
+            ctx.arc(side * f.radius * 0.4, -5, 2, 0, Math.PI*2);
+            ctx.arc(side * f.radius * 0.5, 8, 2, 0, Math.PI*2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    drawBomb() {
+        // 金屬球體
+        let grad = ctx.createRadialGradient(-5, -5, 2, 0, 0, this.radius);
+        grad.addColorStop(0, '#757575');
+        grad.addColorStop(0.5, '#212121');
+        grad.addColorStop(1, '#000');
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // 引信與火花
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -this.radius);
+        ctx.lineTo(8, -this.radius - 12);
+        ctx.stroke();
+
+        ctx.fillStyle = Math.random() > 0.5 ? '#ffeb3b' : '#ff5722';
+        ctx.beginPath();
+        ctx.arc(8, -this.radius - 12, 5 + Math.random()*4, 0, Math.PI*2);
+        ctx.fill();
+    }
+
+    slice() {
+        if (this.isSliced) return false;
+        this.isSliced = true;
+
+        if (!this.isBomb) {
+            // 留下經典背景大噴跡痕跡
+            permanentSplats.push(new PermanentSplat(this.x, this.y, this.fruit.juice));
+            if (permanentSplats.length > 20) permanentSplats.shift(); // 限制數量防卡頓
+
+            // 產生向外飛散的動態粒子
+            for (let i = 0; i < 20; i++) {
+                particles.push(new JuiceParticle(this.x, this.y, this.fruit.juice));
+            }
+        }
+        return true;
+    }
+}
+
+// --- 鋼刀刀芒軌跡類別 ---
+class BladePoint {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.age = 0;
+        this.maxAge = 10; // 停留影格
+    }
+}
+
+// --- 遊戲運作邏輯控制 ---
+function initGame() {
+    score = 0;
+    currentLevel = 1;
+    gameObjects = [];
+    particles = [];
+    permanentSplats = [];
+    updateHUD();
+    showScreen('start-screen');
+    updateLevelCards();
+}
+
+function startLevel(level) {
+    currentLevel = level;
+    timeLeft = levelSettings[currentLevel].time;
+    gameObjects = [];
+    gameState = 'PLAYING';
+    hideAllScreens();
+    updateHUD();
+
+    clearInterval(timerInterval);
+    clearInterval(spawnInterval);
+
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        updateHUD();
+        if (timeLeft <= 0) checkLevelTransition();
+    }, 1000);
+
+    spawnInterval = setInterval(() => {
+        let setting = levelSettings[currentLevel];
+        let launchCount = Math.floor(Math.random() * 2) + 1;
+        for(let i=0; i<launchCount; i++){
+            if (Math.random() < (setting.bombCount / (setting.fruitCount + setting.bombCount + 0.5))) {
+                gameObjects.push(new GameObject('bomb'));
+            } else {
+                gameObjects.push(new GameObject('fruit'));
+            }
+        }
+    }, 1200 - currentLevel * 100);
+}
+
+function checkLevelTransition() {
+    let settings = levelSettings[currentLevel];
+    if (score >= settings.targetScore) {
+        if (currentLevel < 5) {
+            alert(`🎉 通關成功！前進第 ${currentLevel + 1} 關！`);
+            startLevel(currentLevel + 1);
+        } else {
+            endGame(true);
+        }
+    } else {
+        endGame(false);
+    }
+}
+
+function endGame(isWin) {
+    gameState = 'GAMEOVER';
+    clearInterval(timerInterval);
+    clearInterval(spawnInterval);
+    
+    showScreen('game-over-screen');
+    document.getElementById('final-score').innerText = score;
+    
+    const titleResult = document.getElementById('game-title-result');
+    if (isWin) {
+        titleResult.innerText = "🏆 登峰造極！全關卡制霸";
+        titleResult.style.color = "#ffeb3b";
+    } else {
+        titleResult.innerText = "💥 觸發引信 遊戲結束";
+        titleResult.style.color = "#f44336";
+    }
+
+    document.getElementById('input-area').classList.remove('hidden');
+    document.getElementById('restart-btn').classList.add('hidden');
+    renderLeaderboard();
+}
+
+function checkSlice(p1, p2) {
+    if (gameState !== 'PLAYING') return;
+
+    gameObjects.forEach(obj => {
+        if (obj.isSliced) return;
+        // 計算線段與水果圓心的距離
+        let dist = distToSegment({x: obj.x, y: obj.y}, p1, p2);
+        if (dist < obj.radius) {
+            if (obj.slice()) {
+                if (obj.isBomb) {
+                    setTimeout(() => endGame(false), 100);
+                } else {
+                    score += 10;
+                    updateHUD();
+                }
+            }
+        }
+    });
+}
+
+function distToSegment(p, v, w) {
+    let l2 = Math.pow(v.x - w.x, 2) + Math.pow(v.y - w.y, 2);
+    if (l2 == 0) return Math.sqrt(Math.pow(p.x - v.x, 2) + Math.pow(p.y - v.y, 2));
+    let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.sqrt(Math.pow(p.x - (v.x + t * (w.x - v.x)), 2) + Math.pow(p.y - (v.y + t * (w.y - v.y)), 2));
+}
+
+// --- 主渲染循環機制 ---
+function loop() {
+    // 1. 繪製背景層面
+    drawWoodBackground();
+
+    // 2. 渲染停留在木紋上的歷史果汁斑痕
+    permanentSplats.forEach(splat => splat.draw());
+
+    // 3. 物件邏輯更新與渲染
+    gameObjects.forEach(obj => {
+        obj.update();
+        obj.draw();
+    });
+    // 過濾掉掉出螢幕的物件
+    gameObjects = gameObjects.filter(obj => obj.y < canvas.height + 150);
+
+    // 4. 即時飛散粒子處理
+    particles.forEach(p => {
+        p.update();
+        p.draw();
+    });
+    particles = particles.filter(p => p.alpha > 0);
+
+    // 5. 畫出亮白如鋼刀的弧形滑動軌跡
+    bladePoints.forEach(pt => pt.age++);
+    bladePoints = bladePoints.filter(pt => pt.age < pt.maxAge);
+
+    if (bladePoints.length > 1) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(bladePoints[0].x, bladePoints[0].y);
+        for(let i=1; i<bladePoints.length; i++){
+            ctx.lineTo(bladePoints[i].x, bladePoints[i].y);
+        }
+        // 白色發光刀刃
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = 'rgba(255,255,255,0.8)';
+        ctx.shadowBlur = 8;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    requestAnimationFrame(loop);
+}
+
+// --- UI 控制與排版數據 ---
+function updateHUD() {
+    document.getElementById('hud-level').innerText = `關卡: ${currentLevel}/5 (目標:${levelSettings[currentLevel].targetScore})`;
+    document.getElementById('hud-score').innerText = `得分: ${score}`;
+    document.getElementById('hud-time').innerText = `賸餘: ${timeLeft}秒`;
+}
+
+function updateLevelCards() {
+    for(let i=1; i<=5; i++) {
+        document.getElementById(`card-${i}`).classList.remove('active');
+    }
+    document.getElementById(`card-${currentLevel}`).classList.add('active');
+}
+
+function showScreen(id) {
+    hideAllScreens();
+    document.getElementById(id).classList.remove('hidden');
+    updateLevelCards();
+}
+
+function hideAllScreens() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('game-over-screen').classList.add('hidden');
+}
+
+// 滑鼠/觸控事件座標轉換
+function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    let clientX = e.clientX || (e.touches && e.touches[0].clientX);
+    let clientY = e.clientY || (e.touches && e.touches[0].clientY);
+    return { x: clientX - rect.left, y: clientY - rect.top };
+}
+
+function handleStart(pos) {
+    isCutting = true;
+    bladePoints = [new BladePoint(pos.x, pos.y)];
+}
+
+function handleMove(pos) {
+    if (!isCutting) return;
+    let p1 = bladePoints[bladePoints.length - 1];
+    let p2 = new BladePoint(pos.x, pos.y);
+    bladePoints.push(p2);
+    if(p1) checkSlice(p1, p2);
+}
+
+canvas.addEventListener('mousedown', (e) => handleStart(getCanvasPos(e)));
+canvas.addEventListener('mousemove', (e) => handleMove(getCanvasPos(e)));
+window.addEventListener('mouseup', () => { isCutting = false; });
+
+canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleStart(getCanvasPos(e)); });
+canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleMove(getCanvasPos(e)); });
+canvas.addEventListener('touchend', () => { isCutting = false; });
+
+// 本地存儲排行榜系統
+function getLeaderboard() {
+    let data = localStorage.getItem('fruit_master_leaderboard');
+    return data ? JSON.parse(data) : [
+        { name: '西瓜傳奇', score: 280 },
+        { name: '快刀切切樂', score: 160 },
+        { name: '新秀廚師', score: 90 }
+    ];
+}
+
+function renderLeaderboard() {
+    let board = getLeaderboard();
+    board.sort((a,b) => b.score - a.score);
+    let html = '';
+    board.forEach((item, idx) => {
+        let rClass = idx < 3 ? `rank-${idx+1}` : '';
+        html += `<tr>
+            <td class="${rClass}">#${idx+1}</td>
+            <td>${item.name}</td>
+            <td style="color:#ffeb3b; font-weight:bold;">${item.score}</td>
+        </tr>`;
+    });
+    document.getElementById('leaderboard-body').innerHTML = html;
+}
+
+document.getElementById('save-score-btn').addEventListener('click', () => {
+    let name = document.getElementById('player-name').value.trim();
+    if(!name) name = '無名大俠';
+    let board = getLeaderboard();
+    board.push({ name: name, score: score });
+    board.sort((a,b) => b.score - a.score);
+    localStorage.setItem('fruit_master_leaderboard', JSON.stringify(board.slice(0, 7)));
+    renderLeaderboard();
+    
+    document.getElementById('input-area').classList.add('hidden');
+    document.getElementById('restart-btn').classList.remove('hidden');
+});
+
+document.getElementById('start-btn').addEventListener('click', () => startLevel(1));
+document.getElementById('restart-btn').addEventListener('click', initGame);
+
+// 啟動引擎
+initGame();
+loop();
+</script>
+</body>
+</html>
